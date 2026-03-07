@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from datetime import date
 
 from config import WORKSPACE
-from logger import get_logger
+from lib.logger import get_logger
 from scripts.git_agent.git_sync import (
     commit,
     get_log,
@@ -72,7 +72,7 @@ def run_default(repo_path: str):
         return
 
     print(f"[git_agent] Committed: {message}")
-    log.info("Committed", message=message)
+    log.info("Committed", commit_message=message)
 
     pushed = push(repo_path)
     if pushed:

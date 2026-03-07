@@ -7,7 +7,7 @@ import time
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from logger import get_logger
+from lib.logger import get_logger
 
 log = get_logger("pulse/scout")
 

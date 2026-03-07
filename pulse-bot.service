@@ -1,0 +1,14 @@
+[Unit]
+Description=Pulse Discord Bot
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/otto/pulse-agent
+ExecStart=/home/otto/pulse-agent/venv/bin/python bot.py
+Restart=on-failure
+RestartSec=10
+EnvironmentFile=/home/otto/pulse-agent/.env
+
+[Install]
+WantedBy=multi-user.target

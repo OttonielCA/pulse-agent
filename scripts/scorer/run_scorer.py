@@ -18,17 +18,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from datetime import datetime
 
 from config import cfg, WORKSPACE
-from logger import get_logger
+from lib.logger import get_logger
 from scripts.scorer.normalize import (
     composite_score,
     compute_engagement_percentiles,
     compute_format_match_scores,
 )
 from scripts.scorer.scriptability import BATCH_SIZE, score_all_tweets
-from scripts.scorer.trends import run_trend_scoring
 
 DEFAULT_THRESHOLD = 75
-INPUT_FILE = os.path.join(WORKSPACE, "phase1_approved.json")
+INPUT_FILE = os.path.join(WORKSPACE, "expanded_results.json")
 OUTPUT_FILE = os.path.join(WORKSPACE, "scored_results.json")
 SCORE_BATCHES_DIR = os.path.join(WORKSPACE, "score_batches")
 VERDICTS_FILE = os.path.join(WORKSPACE, "score_verdicts.json")
@@ -82,8 +81,6 @@ def save_score_batches(tweets: list[dict]) -> int:
 def save_output(
     tweets: list[dict],
     total_input: int,
-    trend_succeeded: int,
-    trend_failed: int,
     llm_batches: int,
     threshold: int,
 ) -> None:
@@ -95,11 +92,9 @@ def save_output(
 
     output = {
         "generated_at": datetime.now().isoformat(),
-        "source": "phase1_approved.json",
+        "source": "expanded_results.json",
         "scoring_stats": {
             "total_input": total_input,
-            "trend_lookups_succeeded": trend_succeeded,
-            "trend_lookups_failed": trend_failed,
             "llm_batches": llm_batches,
             "score_threshold": threshold,
             "above_threshold": len(above),
@@ -120,7 +115,6 @@ def apply_scores_to_tweets(
     tweets: list[dict],
     eng_percentiles: dict[str, float],
     fmt_scores: dict[str, int],
-    trend_scores: dict[str, float],
     llm_scores: dict[str, dict],
 ) -> None:
     """Attach all score fields to tweet dicts and compute composite."""
@@ -128,7 +122,6 @@ def apply_scores_to_tweets(
         tid = tw["id"]
         tw["_engagement_percentile"] = eng_percentiles.get(tid, 0)
         tw["_format_match_score"] = fmt_scores.get(tid, 40)
-        tw["_trend_score"] = trend_scores.get(tid, 50)
 
         llm = llm_scores.get(tid, {})
         tw["_narrative_score"] = llm.get("narrative", 50)
@@ -138,7 +131,6 @@ def apply_scores_to_tweets(
         tw["_composite_score"] = composite_score(
             tw["_narrative_score"],
             tw["_info_density_score"],
-            tw["_trend_score"],
             tw["_engagement_percentile"],
             tw["_format_match_score"],
             tw["_originality_score"],
@@ -176,9 +168,8 @@ def main():
             verdicts = json.load(f)
         print(f"[scorer] Loaded {len(verdicts)} subagent verdicts")
 
-        # Verdicts contain: {tweet_id: {narrative, info_density, originality, format_match, trend_score}}
+        # Verdicts contain: {tweet_id: {narrative, info_density, originality, format_match}}
         llm_scores = {}
-        trend_scores = {}
         for tid, v in verdicts.items():
             llm_scores[tid] = {
                 "narrative": v.get("narrative", 50),
@@ -186,12 +177,11 @@ def main():
                 "originality": v.get("originality", 50),
                 "format_match": v.get("format_match", 50),
             }
-            trend_scores[tid] = v.get("trend_score", 50)
 
-        apply_scores_to_tweets(tweets, eng_percentiles, fmt_scores, trend_scores, llm_scores)
+        apply_scores_to_tweets(tweets, eng_percentiles, fmt_scores, llm_scores)
 
         above = [tw for tw in tweets if tw["_composite_score"] >= threshold]
-        save_output(tweets, total_input, 0, 0, 0, threshold)
+        save_output(tweets, total_input, 0, threshold)
         print(f"[scorer] Final: {len(above)} tweets above threshold {threshold}")
         return
 
@@ -212,15 +202,6 @@ def main():
     log.info("Local scores computed", total=total_input)
 
     if mode == "normal":
-        api_key = cfg["OPENROUTER_API_KEY_PULSE"]
-        print(f"[scorer] Running trend scoring (pytrends + LLM keyword extraction)...")
-        trend_scores, trend_ok, trend_fail = run_trend_scoring(tweets, api_key)
-        print(f"[scorer] Trends: {trend_ok} succeeded, {trend_fail} failed")
-        log.info("Trend scoring done", succeeded=trend_ok, failed=trend_fail)
-
-        for tw in tweets:
-            tw["_trend_score"] = trend_scores.get(tw["id"], 50)
-
         batch_count = save_score_batches(tweets)
         print(f"[scorer] Saved {batch_count} scoring batches → {SCORE_BATCHES_DIR}")
         print(f"[scorer] Subagent handles LLM scoring.")
@@ -228,12 +209,6 @@ def main():
 
     # --- Full mode: complete pipeline ---
     api_key = cfg["OPENROUTER_API_KEY_PULSE"]
-
-    # Trend scoring
-    print(f"[scorer] Running trend scoring (pytrends + LLM keyword extraction)...")
-    trend_scores, trend_ok, trend_fail = run_trend_scoring(tweets, api_key)
-    print(f"[scorer] Trends: {trend_ok} succeeded, {trend_fail} failed")
-    log.info("Trend scoring done", succeeded=trend_ok, failed=trend_fail)
 
     # LLM scriptability scoring
     print(f"[scorer] Running LLM scriptability scoring...")
@@ -243,11 +218,11 @@ def main():
     log.info("LLM scoring done", batches=llm_batches)
 
     # Apply all scores + compute composite
-    apply_scores_to_tweets(tweets, eng_percentiles, fmt_scores, trend_scores, llm_scores)
+    apply_scores_to_tweets(tweets, eng_percentiles, fmt_scores, llm_scores)
 
     # Filter and save
     above = [tw for tw in tweets if tw["_composite_score"] >= threshold]
-    save_output(tweets, total_input, trend_ok, trend_fail, llm_batches, threshold)
+    save_output(tweets, total_input, llm_batches, threshold)
 
     # Summary
     if above:
@@ -261,7 +236,7 @@ def main():
         print(f"\n[scorer] Top tweet (composite={top['_composite_score']}):")
         print(f"  @{top.get('author',{}).get('userName','?')}")
         print(f"  narrative={top['_narrative_score']} info={top['_info_density_score']} "
-              f"trend={top['_trend_score']} eng%={top['_engagement_percentile']} "
+              f"eng%={top['_engagement_percentile']} "
               f"fmt={top['_format_match_score']} orig={top['_originality_score']}")
         print(f"  {top.get('text','')[:150]}...")
     else:

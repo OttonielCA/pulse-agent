@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from datetime import date
 
 from config import cfg, WORKSPACE
-from logger import get_logger
+from lib.logger import get_logger
 from scripts.scribe.brief import BATCH_SIZE, generate_all_briefs
 from scripts.scribe.template import make_filename, render_brief
 

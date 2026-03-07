@@ -8,7 +8,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from config import cfg, WORKSPACE
-from logger import get_logger
+from lib.logger import get_logger
 from scripts.enricher.enrich import enrich_tweet
 from scripts.enricher.user_info import fill_missing_followers
 

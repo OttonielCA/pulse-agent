@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from datetime import datetime
 
 from config import cfg, WORKSPACE
-from logger import get_logger
+from lib.logger import get_logger
 from scripts.analyzer.filters import apply_hard_filters
 from scripts.analyzer.metrics import compute_metrics
 from scripts.analyzer.quality_gate import (

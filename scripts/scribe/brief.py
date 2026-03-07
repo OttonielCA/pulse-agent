@@ -38,7 +38,7 @@ def format_batch(tweets: list[dict], start_idx: int = 1) -> str:
         retweets = tw.get("retweetCount", 0)
         replies = tw.get("replyCount", 0)
         bookmarks = tw.get("bookmarkCount", 0)
-        text = (tw.get("text") or "")[:500]
+        text = (tw.get("_full_text") or tw.get("text") or "")[:2000]
         lines.append(
             f"[{i}] @{author} | style:{style} | niche:{niche} | score:{score}\n"
             f"views:{views} rt:{retweets} replies:{replies} bookmarks:{bookmarks}\n"

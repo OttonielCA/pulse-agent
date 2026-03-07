@@ -13,7 +13,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from config import cfg, WORKSPACE
-from logger import get_logger
+from lib.logger import get_logger
 from scripts.scout import queries
 from scripts.scout import search as search_mod
 from scripts.scout import threads as threads_mod

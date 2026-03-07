@@ -57,18 +57,19 @@ def compute_format_match_scores(tweets: list[dict]) -> dict[str, int]:
 def composite_score(
     narrative: float,
     info_density: float,
-    trend_score: float,
     engagement_percentile: float,
     format_match: float,
     originality: float,
 ) -> float:
-    """Compute weighted composite score (0-100)."""
+    """Compute weighted composite score (0-100).
+
+    Weights: narrative 30%, info_density 25%, engagement 20%, format_match 15%, originality 10%
+    """
     return round(
-        narrative * 0.25
-        + info_density * 0.20
-        + trend_score * 0.20
-        + engagement_percentile * 0.15
-        + format_match * 0.10
+        narrative * 0.30
+        + info_density * 0.25
+        + engagement_percentile * 0.20
+        + format_match * 0.15
         + originality * 0.10,
         2,
     )

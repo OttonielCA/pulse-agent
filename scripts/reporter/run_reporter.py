@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Phase 6 Reporter — compile pipeline summaries for Pulse to deliver via Discord.
+"""Phase 6 Reporter — compile and send pipeline summaries to Discord.
 
-This script is a worker: it assembles the message and writes it to an outbox
-file + prints it to stdout. Pulse (the manager) picks it up and sends it.
+Sends the message directly via the Discord HTTP API using the bot token.
+Also writes the message to workspace/discord_outbox.json as a backup record.
 
 Usage:
     python3 scripts/reporter/run_reporter.py                # Summary mode
@@ -18,8 +18,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from datetime import datetime
 
-from config import WORKSPACE
-from logger import get_logger
+import requests
+
+from config import cfg, WORKSPACE
+from lib.logger import get_logger
 from scripts.reporter.discord_notify import (
     compile_heartbeat_fail,
     compile_summary,
@@ -32,6 +34,44 @@ NOVA_QUEUE = os.path.join(WORKSPACE, "nova-queue", "nova-briefs")
 OUTBOX_FILE = os.path.join(WORKSPACE, "discord_outbox.json")
 
 log = get_logger("pulse/reporter")
+
+
+def send_discord(message: str) -> bool:
+    """Send message to Discord channel via HTTP API. Returns True on success."""
+    token = (cfg or {}).get("DISCORD_BOT_TOKEN", "") or os.environ.get("DISCORD_BOT_TOKEN", "")
+    channel_id = (cfg or {}).get("DISCORD_CHANNEL_ID", "") or os.environ.get("DISCORD_CHANNEL_ID", "")
+    if not token or not channel_id:
+        print("[reporter] Discord credentials not available — skipping send", file=sys.stderr)
+        log.warn("Discord send skipped — missing credentials")
+        return False
+    url = f"https://discord.com/api/v10/channels/{channel_id}/messages"
+    headers = {"Authorization": f"Bot {token}", "Content-Type": "application/json"}
+    try:
+        resp = requests.post(url, headers=headers, json={"content": message}, timeout=10)
+        if resp.status_code in (200, 201):
+            log.info("Discord message sent", channel=channel_id)
+            return True
+        else:
+            print(f"[reporter] Discord API error: {resp.status_code} {resp.text}", file=sys.stderr)
+            log.error("Discord send failed", status=resp.status_code, body=resp.text[:200])
+            return False
+    except Exception as e:
+        print(f"[reporter] Discord send exception: {e}", file=sys.stderr)
+        log.error("Discord send exception", error=str(e))
+        return False
+
+
+def write_outbox(message: str, msg_type: str) -> str:
+    """Write compiled message to outbox JSON as a backup record. Returns path."""
+    outbox = {
+        "generated_at": datetime.now().isoformat(),
+        "type": msg_type,
+        "message": message,
+    }
+    os.makedirs(os.path.dirname(OUTBOX_FILE), exist_ok=True)
+    with open(OUTBOX_FILE, "w") as f:
+        json.dump(outbox, f, indent=2)
+    return OUTBOX_FILE
 
 
 def load_raw_count() -> int:
@@ -73,32 +113,21 @@ def count_briefs() -> int:
     return len([f for f in os.listdir(latest) if f.endswith(".md")])
 
 
-def write_outbox(message: str, msg_type: str) -> str:
-    """Write compiled message to outbox JSON for Pulse to pick up. Returns path."""
-    outbox = {
-        "generated_at": datetime.now().isoformat(),
-        "type": msg_type,
-        "message": message,
-    }
-    os.makedirs(os.path.dirname(OUTBOX_FILE), exist_ok=True)
-    with open(OUTBOX_FILE, "w") as f:
-        json.dump(outbox, f, indent=2)
-    return OUTBOX_FILE
-
-
 def main():
     if "--test" in sys.argv:
         msg = compile_test()
-        path = write_outbox(msg, "test")
+        write_outbox(msg, "test")
         print(msg)
-        log.info("Test message compiled", outbox=path)
+        sent = send_discord(msg)
+        log.info("Test message sent", discord=sent)
         return
 
     if "--heartbeat-fail" in sys.argv:
         msg = compile_heartbeat_fail()
-        path = write_outbox(msg, "heartbeat_fail")
+        write_outbox(msg, "heartbeat_fail")
         print(msg)
-        log.info("Heartbeat fail compiled", outbox=path)
+        sent = send_discord(msg)
+        log.info("Heartbeat fail sent", discord=sent)
         return
 
     # Summary mode (default)
@@ -111,9 +140,10 @@ def main():
 
     brief_count = count_briefs()
     msg = compile_summary(stats, brief_count)
-    path = write_outbox(msg, "summary")
+    write_outbox(msg, "summary")
     print(msg)
-    log.info("Summary compiled", outbox=path, briefs=brief_count)
+    sent = send_discord(msg)
+    log.info("Summary sent", discord=sent, briefs=brief_count)
 
 
 if __name__ == "__main__":

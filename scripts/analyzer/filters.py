@@ -1,6 +1,6 @@
 """Hard binary filters for tweet qualification."""
 
-MIN_VIEWS = 10_000
+MIN_VIEWS = 25_000
 MIN_TEXT_LENGTH = 50
 
 
