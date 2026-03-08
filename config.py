@@ -21,6 +21,12 @@ _REQUIRED = [
     "DISCORD_CHANNEL_ID",
 ]
 
+# Optional env vars — loaded if present, not required to start
+_OPTIONAL = [
+    "NOVA_QUEUE_REPO_URL",
+    "DISCORD_GUILD_ID",
+]
+
 
 def _parse_env_file(path: Path) -> dict[str, str]:
     """Parse a .env file into a dict. Skips comments and blank lines."""
@@ -60,6 +66,10 @@ def load() -> dict[str, str] | None:
             file=sys.stderr,
         )
         return None
+
+    # Load optional vars if present
+    for key in _OPTIONAL:
+        resolved[key] = os.environ.get(key) or file_vars.get(key, "")
 
     return resolved
 

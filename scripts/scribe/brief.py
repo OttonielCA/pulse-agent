@@ -15,15 +15,15 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 SYSTEM_PROMPT = """You are a video content strategist creating briefs for 30-60 second short-form video scripts.
 
 For each tweet, generate:
-1. slug: Three-word lowercase hyphenated slug (e.g., "whale-accumulation-solana")
-2. title: Compelling 5-10 word title
-3. hook: One punchy curiosity-driven line to open a video
-4. summary: 3-5 sentence summary of the core content
-5. key_points: Array of 3-6 bullet points — takeaways, stats, claims
-6. script_angle: 2-3 sentences for a 30-60s video narrative arc
-7. trend_terms: Array of 2-4 trending topic keywords
+1. slug: Exactly THREE lowercase hyphenated words describing the TOPIC (NOT words copied from the tweet). Good examples: "whale-accumulation-solana", "openai-lying-users", "stanford-ai-chaos". Bad examples: "breaking-openai-just", "yeah-so-this".
+2. title: Original compelling 5-10 word title written by you — do NOT copy the tweet text verbatim.
+3. hook: One punchy curiosity-driven line to open a video (original writing, not copied from tweet).
+4. summary: 3-5 sentence summary of the core content and why it matters.
+5. key_points: Array of EXACTLY 3-6 bullet points covering the main takeaways, stats, or claims. Never fewer than 3.
+6. script_angle: 2-3 sentences describing the narrative arc for a 30-60s video.
+7. trend_terms: Array of 2-4 topic keywords for search/discovery.
 
-Respond ONLY with JSON array: [{"idx": 1, "slug": "...", "title": "...", ...}, ...]"""
+Respond ONLY with JSON array: [{"idx": 1, "slug": "...", "title": "...", "hook": "...", "summary": "...", "key_points": [...], "script_angle": "...", "trend_terms": [...]}, ...]"""
 
 
 def format_batch(tweets: list[dict], start_idx: int = 1) -> str:

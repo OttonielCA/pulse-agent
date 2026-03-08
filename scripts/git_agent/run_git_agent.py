@@ -17,13 +17,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from datetime import date
 
-from config import WORKSPACE
+from config import cfg, WORKSPACE
 from lib.logger import get_logger
 from scripts.git_agent.git_sync import (
+    add_remote,
     commit,
     get_log,
     get_status,
+    has_remote,
     init_repo,
+    pull_rebase,
     push,
     stage_files,
 )
@@ -60,6 +63,15 @@ def run_default(repo_path: str):
     print(f"[git_agent] Repo: {repo_path}")
     init_repo(repo_path)
 
+    # Auto-configure remote from env var if not already set
+    repo_url = (cfg or {}).get("NOVA_QUEUE_REPO_URL", "")
+    if repo_url and not has_remote(repo_path):
+        if add_remote(repo_path, repo_url):
+            print(f"[git_agent] Remote configured from NOVA_QUEUE_REPO_URL")
+            log.info("Remote auto-configured", url=repo_url)
+        else:
+            print(f"[git_agent] Failed to configure remote from env var", file=sys.stderr)
+
     count = stage_files(repo_path, folder)
     print(f"[git_agent] Staged {count} files")
     log.info("Files staged", count=count, folder=folder)
@@ -74,13 +86,24 @@ def run_default(repo_path: str):
     print(f"[git_agent] Committed: {message}")
     log.info("Committed", commit_message=message)
 
-    pushed = push(repo_path)
-    if pushed:
-        print(f"[git_agent] Pushed to remote.")
-        log.info("Pushed to remote")
+    # Pull before push to avoid rejection from diverged history
+    if has_remote(repo_path):
+        print(f"[git_agent] Pulling remote changes before push...")
+        pulled = pull_rebase(repo_path)
+        if not pulled:
+            print(f"[git_agent] Pull failed — attempting push anyway.")
+            log.warn("Pull failed before push")
+
+        pushed, push_err = push(repo_path)
+        if pushed:
+            print(f"[git_agent] Pushed to remote.")
+            log.info("Pushed to remote")
+        else:
+            print(f"[git_agent] Push failed: {push_err}", file=sys.stderr)
+            log.error("Push failed", error=push_err)
     else:
-        print(f"[git_agent] Push skipped (no remote configured).")
-        log.warn("Push failed or no remote")
+        print(f"[git_agent] No remote configured — commit saved locally only.")
+        log.warn("No remote configured, skipping push")
 
     print(f"[git_agent] Log: {get_log(repo_path)}")
     print(f"[git_agent] DONE")

@@ -48,13 +48,15 @@ _pipeline_running = False
 # ---------------------------------------------------------------------------
 
 @tree.command(name="run-pipeline", description="Trigger a full Pulse pipeline run")
-async def cmd_run_pipeline(interaction: discord.Interaction):
+@app_commands.describe(dry_run="Skip git push and Discord send (for testing)")
+async def cmd_run_pipeline(interaction: discord.Interaction, dry_run: bool = False):
     global _pipeline_running
     if _pipeline_running:
         await interaction.response.send_message("Pipeline is already running.", ephemeral=True)
         return
-    await interaction.response.send_message("Pulse pipeline starting...")
-    asyncio.create_task(_run_pipeline(interaction.channel))
+    label = " (dry run)" if dry_run else ""
+    await interaction.response.send_message(f"Pulse pipeline starting{label}...")
+    asyncio.create_task(_run_pipeline(interaction.channel, dry_run=dry_run))
 
 
 @tree.command(name="pulse-status", description="Show last run status and next scheduled run")
@@ -91,15 +93,19 @@ def _build_status_message() -> str:
     )
 
 
-async def _run_pipeline(channel: discord.abc.Messageable | None):
+async def _run_pipeline(channel: discord.abc.Messageable | None, dry_run: bool = False):
     """Run pulse.py as a subprocess and report back to the channel."""
     global _pipeline_running
     _pipeline_running = True
-    log.info("Pipeline run triggered")
+    log.info("Pipeline run triggered", dry_run=dry_run)
     try:
+        args = [sys.executable, str(PROJECT_ROOT / "pulse.py")]
+        if dry_run:
+            args.append("--dry-run")
         proc = await asyncio.create_subprocess_exec(
-            sys.executable, str(PROJECT_ROOT / "pulse.py"),
+            *args,
             cwd=str(PROJECT_ROOT),
+            env={**os.environ, "PYTHONUTF8": "1"},
         )
         await proc.wait()
         if proc.returncode == 0:
@@ -138,7 +144,15 @@ async def _scheduled_run():
 
 @client.event
 async def on_ready():
-    await tree.sync()
+    guild_id = (cfg or {}).get("DISCORD_GUILD_ID", "")
+    if guild_id:
+        guild = discord.Object(id=int(guild_id))
+        tree.copy_global_to(guild=guild)
+        synced = await tree.sync(guild=guild)
+        print(f"[bot] Slash commands synced to guild {guild_id} (instant): {[c.name for c in synced]}")
+    else:
+        await tree.sync()
+        print("[bot] Slash commands synced globally (may take up to 1hr)")
     scheduler.add_job(
         _scheduled_run,
         CronTrigger(day_of_week="sun", hour=7, minute=0),

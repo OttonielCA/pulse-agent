@@ -37,10 +37,31 @@ def commit(repo_path: str, message: str) -> bool:
     return result.returncode == 0
 
 
-def push(repo_path: str, remote: str = "origin", branch: str = "main") -> bool:
-    """Push to remote. Returns False gracefully if no remote configured."""
-    result = _run(["git", "push", remote, branch], cwd=repo_path)
+def has_remote(repo_path: str, remote: str = "origin") -> bool:
+    """Return True if the named remote exists."""
+    result = _run(["git", "remote", "get-url", remote], cwd=repo_path)
     return result.returncode == 0
+
+
+def add_remote(repo_path: str, url: str, remote: str = "origin") -> bool:
+    """Add a remote. Returns True on success."""
+    result = _run(["git", "remote", "add", remote, url], cwd=repo_path)
+    return result.returncode == 0
+
+
+def pull_rebase(repo_path: str, remote: str = "origin", branch: str = "main") -> bool:
+    """Pull with rebase to sync with remote before pushing. Returns True on success."""
+    result = _run(["git", "pull", "--rebase", remote, branch], cwd=repo_path)
+    return result.returncode == 0
+
+
+def push(repo_path: str, remote: str = "origin", branch: str = "main") -> tuple[bool, str]:
+    """Push to remote. Returns (success, error_message)."""
+    result = _run(["git", "push", remote, branch], cwd=repo_path)
+    if result.returncode == 0:
+        return True, ""
+    error = (result.stderr or result.stdout or "unknown error").strip()
+    return False, error
 
 
 def get_status(repo_path: str) -> str:
