@@ -75,7 +75,7 @@ def render_brief(tweet: dict, brief: dict) -> str:
     key_points = brief.get("key_points", [])
     bullets = "\n".join(f"- {pt}" for pt in key_points) if key_points else "- N/A"
 
-    text = tweet.get("text", "")
+    text = tweet.get("_full_text") or tweet.get("text", "")
 
     return f"""---
 score: {score}
