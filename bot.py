@@ -70,7 +70,6 @@ async def cmd_pulse_status(interaction: discord.Interaction):
 )
 @app_commands.choices(content_type=[
     app_commands.Choice(name="Tweet (single post)", value="tweet"),
-    app_commands.Choice(name="Thread", value="thread"),
     app_commands.Choice(name="Article (X Article)", value="article"),
 ])
 async def cmd_brief(interaction: discord.Interaction, url: str, content_type: str = "tweet"):

@@ -29,7 +29,7 @@ def main():
     parser = argparse.ArgumentParser(description="Generate a direct brief from a tweet URL")
     parser.add_argument("--url", required=True, help="Twitter/X status URL")
     parser.add_argument("--type", dest="content_type", default="tweet",
-                        choices=["tweet", "thread", "article"],
+                        choices=["tweet", "article"],
                         help="Content type")
     args = parser.parse_args()
 
