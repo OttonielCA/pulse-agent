@@ -74,3 +74,9 @@ def get_log(repo_path: str, n: int = 1) -> str:
     """Return git log --oneline output."""
     result = _run(["git", "log", "--oneline", f"-{n}"], cwd=repo_path)
     return result.stdout.strip()
+
+
+def stage_file(repo_path: str, filepath: str) -> bool:
+    """Stage a single file by absolute path. Returns True on success."""
+    result = _run(["git", "add", filepath], cwd=repo_path)
+    return result.returncode == 0

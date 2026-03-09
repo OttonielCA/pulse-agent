@@ -4,19 +4,19 @@
 Slash commands:
   /run-pipeline  — trigger a full pipeline run on demand
   /pulse-status  — show last run status and next scheduled time
+  /brief         — generate a content brief from a tweet URL
 
-Scheduled run: every Sunday at 7:00 AM ET (America/Toronto) via APScheduler.
+Pipeline runs on demand only via /run-pipeline.
 """
 
 import asyncio
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 import discord
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.cron import CronTrigger
 from discord import app_commands
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -38,7 +38,6 @@ log = get_logger("pulse/bot")
 intents = discord.Intents.default()
 client = discord.Client(intents=intents)
 tree = app_commands.CommandTree(client)
-scheduler = AsyncIOScheduler(timezone="America/Toronto")
 
 _pipeline_running = False
 
@@ -62,6 +61,28 @@ async def cmd_run_pipeline(interaction: discord.Interaction, dry_run: bool = Fal
 @tree.command(name="pulse-status", description="Show last run status and next scheduled run")
 async def cmd_pulse_status(interaction: discord.Interaction):
     await interaction.response.send_message(_build_status_message())
+
+
+@tree.command(name="brief", description="Generate a content brief from a tweet URL")
+@app_commands.describe(
+    url="Twitter or X URL (e.g. https://x.com/user/status/123...)",
+    content_type="Content type: tweet, thread, or article",
+)
+@app_commands.choices(content_type=[
+    app_commands.Choice(name="Tweet (single post)", value="tweet"),
+    app_commands.Choice(name="Thread", value="thread"),
+    app_commands.Choice(name="Article (X Article)", value="article"),
+])
+async def cmd_brief(interaction: discord.Interaction, url: str, content_type: str = "tweet"):
+    if not re.search(r"https?://(twitter\.com|x\.com|mobile\.twitter\.com)/.+/status/\d+", url):
+        await interaction.response.send_message(
+            "Invalid URL. Please provide a Twitter/X status URL like:\n"
+            "`https://x.com/user/status/1234567890`",
+            ephemeral=True,
+        )
+        return
+    await interaction.response.send_message(f"Generating {content_type} brief for <{url}>...")
+    asyncio.create_task(_run_direct_brief(interaction.channel, url, content_type))
 
 
 # ---------------------------------------------------------------------------
@@ -89,7 +110,7 @@ def _build_status_message() -> str:
         f"**Pulse Status**\n"
         f"Last run: {run_at} — **{status_icon}**\n"
         f"Phases: {ok} OK, {failed} failed, {skipped} skipped\n"
-        f"Next scheduled: Sunday 7:00 AM ET"
+        f"Pipeline runs on demand via /run-pipeline."
     )
 
 
@@ -124,18 +145,40 @@ async def _run_pipeline(channel: discord.abc.Messageable | None, dry_run: bool =
         _pipeline_running = False
 
 
-async def _scheduled_run():
-    """Cron-triggered pipeline run. Sends heartbeat fail alert if it can't start."""
-    channel = client.get_channel(CHANNEL_ID)
-    log.info("Scheduled run starting")
+async def _run_direct_brief(channel, url: str, content_type: str):
+    log.info("Direct brief triggered", url=url, content_type=content_type)
     try:
-        if channel:
-            await channel.send("Pulse scheduled run starting (Sunday 7 AM ET)...")
-        await _run_pipeline(channel)
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable,
+            str(PROJECT_ROOT / "scripts" / "direct_brief" / "run_direct_brief.py"),
+            "--url", url, "--type", content_type,
+            cwd=str(PROJECT_ROOT),
+            env={**os.environ, "PYTHONUTF8": "1"},
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        stdout_bytes, stderr_bytes = await proc.communicate()
+        result = None
+        for line in reversed(stdout_bytes.decode("utf-8", errors="replace").strip().splitlines()):
+            if line.strip().startswith("{"):
+                try:
+                    result = json.loads(line.strip())
+                    break
+                except json.JSONDecodeError:
+                    continue
+        if result and result.get("ok"):
+            await channel.send(
+                f"Brief created: **{result['title']}**\n"
+                f"File: `{result['filename']}` — pushed to nova-queue."
+            )
+        else:
+            error = (result or {}).get("error") or stderr_bytes.decode("utf-8", errors="replace")[-300:].strip()
+            log.warn("Direct brief failed", error=error)
+            await channel.send(f"Brief generation failed: {error}")
     except Exception as e:
-        log.error("Scheduled run failed to start", error=str(e))
+        log.error("Direct brief exception", error=str(e))
         if channel:
-            await channel.send(f"**Pulse heartbeat failed** — pipeline could not start: {e}")
+            await channel.send(f"Brief error: {e}")
 
 
 # ---------------------------------------------------------------------------
@@ -153,14 +196,8 @@ async def on_ready():
     else:
         await tree.sync()
         print("[bot] Slash commands synced globally (may take up to 1hr)")
-    scheduler.add_job(
-        _scheduled_run,
-        CronTrigger(day_of_week="sun", hour=7, minute=0),
-    )
-    scheduler.start()
     log.info("Bot ready", user=str(client.user))
     print(f"[bot] Logged in as {client.user}")
-    print("[bot] Scheduler registered: Sunday 7:00 AM ET")
 
 
 client.run(BOT_TOKEN)
