@@ -83,6 +83,7 @@ OPENROUTER_API_KEY_PULSE="your-openrouter-key-here"
 TWITTERAPI_KEY="your-twitterapi-io-key-here"
 DISCORD_BOT_TOKEN="your-discord-bot-token-here"
 DISCORD_CHANNEL_ID="your-discord-channel-id-here"
+NOVA_QUEUE_REPO_URL="https://github.com/your-username/git-agents-sync.git"
 ```
 
 | Variable | Where to get it |
@@ -91,6 +92,7 @@ DISCORD_CHANNEL_ID="your-discord-channel-id-here"
 | `TWITTERAPI_KEY` | [twitterapi.io](https://twitterapi.io) — used for Twitter/X search |
 | `DISCORD_BOT_TOKEN` | [Discord Developer Portal](https://discord.com/developers/applications) |
 | `DISCORD_CHANNEL_ID` | Right-click a Discord channel → Copy Channel ID (enable Developer Mode first) |
+| `NOVA_QUEUE_REPO_URL` | URL of your `git-agents-sync` GitHub repo — briefs are committed and pushed here |
 
 ---
 
@@ -134,12 +136,13 @@ Start the bot:
 python bot.py
 ```
 
-Once running, the bot registers two slash commands in your server:
+Once running, the bot registers three slash commands in your server:
 
 | Command | Description |
 |---|---|
 | `/run-pipeline` | Trigger a full pipeline run immediately |
 | `/pulse-status` | Show the last run's result and next scheduled run time |
+| `/brief <url>` | Generate a single brief from a tweet URL and push it to `git-agents-sync` |
 
 The bot automatically runs the pipeline every **Sunday at 7:00 AM ET** and posts results to the configured Discord channel.
 

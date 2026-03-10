@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Direct brief generator — fetch a single tweet by URL and push a brief to nova-queue.
+"""Direct brief generator — fetch a single tweet by URL and push a brief to git-agents-sync.
 
 Usage:
     python scripts/direct_brief/run_direct_brief.py --url <twitter_url> [--type tweet|thread|article]
@@ -81,7 +81,7 @@ def main():
         filename = make_filename(80, brief["slug"])
         today = date.today()
         week_num = today.isocalendar().week
-        folder = WORKSPACE / "nova-queue" / "nova-briefs" / f"week-{week_num}_{today.isoformat()}"
+        folder = WORKSPACE / "git-agents-sync" / "pulse-briefs" / f"week-{week_num}_{today.isoformat()}"
         folder.mkdir(parents=True, exist_ok=True)
 
         # 10. Write markdown file
@@ -89,7 +89,7 @@ def main():
         out_path.write_text(markdown, encoding="utf-8")
 
         # 11. Git sync
-        repo_path = str(WORKSPACE / "nova-queue")
+        repo_path = str(WORKSPACE / "git-agents-sync")
         init_repo(repo_path)
         if not has_remote(repo_path):
             if nova_queue_repo_url:

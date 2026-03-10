@@ -30,7 +30,7 @@ from scripts.reporter.discord_notify import (
 
 RAW_FILE = os.path.join(WORKSPACE, "raw_results.json")
 SCORED_FILE = os.path.join(WORKSPACE, "scored_results.json")
-NOVA_QUEUE = os.path.join(WORKSPACE, "nova-queue", "nova-briefs")
+NOVA_QUEUE = os.path.join(WORKSPACE, "git-agents-sync", "pulse-briefs")
 OUTBOX_FILE = os.path.join(WORKSPACE, "discord_outbox.json")
 
 log = get_logger("pulse/reporter")
@@ -101,7 +101,7 @@ def load_scored_stats() -> dict | None:
 
 
 def count_briefs() -> int:
-    """Count .md files in the latest nova-queue week folder."""
+    """Count .md files in the latest git-agents-sync week folder."""
     if not os.path.isdir(NOVA_QUEUE):
         return 0
     folders = sorted(os.listdir(NOVA_QUEUE))

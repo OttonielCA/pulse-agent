@@ -39,7 +39,7 @@ def compile_summary(stats: dict, brief_count: int) -> str:
         f"  - Passed Phase 2 (score >= {stats['threshold']}): {stats['above_threshold']}\n"
         f"  - Briefs generated: {brief_count}\n\n"
         f"Top 5 Briefs:\n{top_section}\n\n"
-        f"Saved to: nova-briefs/{week_folder}/"
+        f"Saved to: pulse-briefs/{week_folder}/"
     )
 
 

@@ -33,7 +33,7 @@ def output_dir() -> str:
     today = date.today()
     iso = today.isocalendar()
     name = f"week-{iso.week}_{today.isoformat()}"
-    return os.path.join(WORKSPACE, "nova-queue", "nova-briefs", name)
+    return os.path.join(WORKSPACE, "git-agents-sync", "pulse-briefs", name)
 
 
 def load_scored() -> list[dict]:

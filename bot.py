@@ -168,7 +168,7 @@ async def _run_direct_brief(channel, url: str, content_type: str):
         if result and result.get("ok"):
             await channel.send(
                 f"Brief created: **{result['title']}**\n"
-                f"File: `{result['filename']}` — pushed to nova-queue."
+                f"File: `{result['filename']}` — pushed to git-agents-sync."
             )
         else:
             error = (result or {}).get("error") or stderr_bytes.decode("utf-8", errors="replace")[-300:].strip()

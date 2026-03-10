@@ -39,7 +39,7 @@ def week_folder() -> str:
     today = date.today()
     iso = today.isocalendar()
     name = f"week-{iso.week}_{today.isoformat()}"
-    return os.path.join(WORKSPACE, "nova-queue", "nova-briefs", name)
+    return os.path.join(WORKSPACE, "git-agents-sync", "pulse-briefs", name)
 
 
 def run_default(repo_path: str):
@@ -123,7 +123,7 @@ def run_test():
         today = date.today()
         iso = today.isocalendar()
         folder_name = f"week-{iso.week}_{today.isoformat()}"
-        folder = os.path.join(tmp, "nova-briefs", folder_name)
+        folder = os.path.join(tmp, "pulse-briefs", folder_name)
         os.makedirs(folder)
 
         for i in range(1, 3):
@@ -159,7 +159,7 @@ def run_test():
 def main():
     parser = argparse.ArgumentParser(description="Git Agent — sync briefs to vault")
     parser.add_argument("--test", action="store_true", help="Run in test mode")
-    parser.add_argument("--repo", default=os.path.join(WORKSPACE, "nova-queue"),
+    parser.add_argument("--repo", default=os.path.join(WORKSPACE, "git-agents-sync"),
                         help="Git repo root path")
     args = parser.parse_args()
 
